@@ -17,7 +17,6 @@ h2{font:400 25px/1.2 Georgia,serif;margin:16px 0 10px;color:var(--hot)}
 #cast button[aria-pressed=true]{background:var(--hot);color:#100e0d}
 img{display:block;width:100%;border-radius:6px;margin:0 0 10px}
 .box{background:var(--rock);border-radius:6px;padding:14px;margin:0 0 12px}
-.warn{background:#5a3a14}
 .dim{color:var(--dim);font-size:15px}
 .words{font:400 29px/1.25 Georgia,serif;margin:0 0 10px}
 .label{color:var(--hot);font-weight:600;font-size:16px;margin:0 0 4px}
@@ -49,7 +48,6 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 <main>
 <h1>Sound board</h1>
 <p id="state" role="status">Opening...</p>
-<div id="inapp" class="box warn" hidden><b>Open this in your normal browser.</b> The microphone often does not work inside Messenger. Tap the three dots, then "Open in browser", Safari or Chrome.</div>
 <form id="ask" class="box" hidden>
 <label for="credit">What name should we put in the credits?</label>
 <input id="credit" type="text" maxlength="20" autocomplete="nickname" autocapitalize="words" enterkeyhint="done">
@@ -82,7 +80,6 @@ const LIMIT = 20;
 let active = null, starting = false, takes = null;
 const player = new Audio();
 
-$('inapp').hidden = !/FBAN|FBAV|FB_IAB|Messenger|Instagram/i.test(navigator.userAgent);
 // Each phone keeps a hidden number, so two friends with the same name stay apart. The name for the credits goes in front of it.
 let phone = 'voice ' + (100000 + Math.floor(Math.random() * 900000)), credit = '';
 try { phone = localStorage.getItem('voice') || phone; localStorage.setItem('voice', phone); credit = localStorage.getItem('credit') || ''; } catch {}
