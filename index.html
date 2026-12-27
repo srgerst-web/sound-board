@@ -92,7 +92,7 @@ const toBase64 = blob => new Promise((yes, no) => { const r = new FileReader(); 
 
 // One physical trick for each character, to hold through every line.
 const TRICKS = {
-  helias: 'Get close to the phone and use almost no voice, like your mouth is dry.',
+  helias: 'Sit up straight, breathe slow, take your time. For the fight, step back from the phone and let it out.',
   keeper: 'Chin down, slow, from the chest. You are bored.',
   guards: 'Do ten jumping jacks first, so you are really out of breath.',
   far: 'Stand a few steps from the phone and face the wall.',
@@ -158,7 +158,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) activ
 
 // The picture and the setting for each character: where you are, and what is going on.
 const SETTINGS = {
-  helias: ['helias', "You've hung in this cage for weeks. Somebody new just woke up in the one beside you. Keep it low, or the guards will hear."],
+  helias: ['helias', "The world once called you a hero. Now you've hung in this cage for weeks, and somebody new just woke up in the one beside you. You're tired, but nothing down here scares you."],
   keeper: ['keeper', "You run this place. People hang in cages, and you lower them one at a time. To you it's just a job."],
   guards: ['guards', "A prisoner is fighting back in a narrow stone passage, and he won't stay down. It takes all of you to hold him."],
   far: ['water', "You're in a cage far across the cave, alone in the dark. You can hear other prisoners, but you can't see them."],
