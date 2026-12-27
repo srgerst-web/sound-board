@@ -143,12 +143,23 @@ function line(part, trick) {
 
 document.addEventListener('visibilitychange', () => { if (document.hidden) active?.stop(); });
 
-const PICTURES = { helias: 1, keeper: 1, guards: 1, far: 1, raised: 1, dark: 1, jailer: 1 };
+// The picture and the setting for each character: where you are, and what is going on.
+const SETTINGS = {
+  helias: ['helias', "You've hung in this cage for weeks. Somebody new just woke up in the one beside you. Keep it low, or the guards will hear."],
+  keeper: ['keeper', "You run this place. People hang in cages, and you lower them one at a time. To you it's just a job."],
+  guards: ['guards', "A prisoner is fighting back in a narrow stone passage, and he won't stay down. It takes all of you to hold him."],
+  far: ['water', "You're in a cage far across the cave, alone in the dark. You can hear other prisoners, but you can't see them."],
+  raised: ['raised', 'You died down here, and they brought you back. Only one thing is left in your head from when you were alive.'],
+  dark: ['dark', "It's pitch black and you're locked in a cage. Don't let the guards hear you."],
+  jailer: ['hall', "You've kept the deepest cages longer than anybody remembers. Now somebody has finally made it down to you."],
+  others: ['stream', "You're locked in a cage deep in the cave. A stranger with a little lamp is sneaking past, and the ones who take people away are close behind."]
+};
 function show(part, tab) {
   active?.stop(); player.pause();
-  $('who').textContent = part.title; $('where').textContent = part.where;
-  $('pic').hidden = !PICTURES[part.id];
-  if (PICTURES[part.id]) { $('pic').src = part.id + '.jpg'; $('pic').alt = part.where; }
+  const [pic, where] = SETTINGS[part.id] || ['', part.where];
+  $('who').textContent = part.title; $('where').textContent = where;
+  $('pic').hidden = !pic;
+  if (pic) { $('pic').src = pic + '.jpg'; $('pic').alt = ''; }
   shareFor(part);
   // Built once and kept, so a take is still there after looking at another character.
   part.box ??= part.lines.map(l => line(l, TRICKS[part.id]));
