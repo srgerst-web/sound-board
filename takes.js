@@ -1,6 +1,6 @@
 // The owner's side of the board: hear the recordings that came in, cleaned up, with the clearest one already picked.
 // Nothing here changes a recording. The raw file stays as it is in Drive; the cleaning happens while you listen.
-import { SLIDERS, startFor, toneFor, pack, unpack, change, pitches, autoPitch, TARGET } from './voice.js?v=2';
+import { SLIDERS, startFor, toneFor, pack, unpack, change, pitches, autoPitch, TARGET } from './voice.js?v=3';
 export const RATE = 48000, N = 1024, HOP = 256;
 const FRAME = 960;
 const db = v => 20 * Math.log10(v + 1e-9);
@@ -143,6 +143,16 @@ export async function finish(raw, m, how, v = { pitch: 1, size: 1, rough: 0, hau
   limit(parts); return done;
 }
 
+// A file carries "Name 123456": the name for the credits and the number of that phone. Older ones carry only "voice 1234".
+// An old one gets a name only when the same phone has sent exactly one name since. Nothing is guessed.
+export function nameTakes(takes) {
+  const names = {}, phones = {};
+  for (const t of takes) { const [, name, number] = /^(.*\S) (\d{4,6})$/.exec(t.who) || [null, t.who, '']; t.phone = number; t.name = name === 'voice' ? '' : name; if (t.name && number) (names[number] ??= new Set()).add(t.name); }
+  for (const t of takes) { if (!t.name && names[t.phone]?.size === 1) t.name = [...names[t.phone]][0]; if (t.name) (phones[t.name] ??= new Set()).add(t.phone); }
+  for (const t of takes) t.who = !t.name ? t.who : phones[t.name].size > 1 && t.phone ? t.name + ' (' + t.phone + ')' : t.name;
+  return takes;
+}
+
 export function start({ code, api, el, bar }) {
   let takes = [], picks = {}, how = 'cave', now = null, ctx = null, source = null, playing = null, running = 0, turn = 0;
   let lastPlay = null, saving = null, ready = false;
@@ -247,7 +257,7 @@ export function start({ code, api, el, bar }) {
   }
   async function load() {
     fresh.disabled = true; note.textContent = 'Looking for recordings...';
-    try { const r = await get('&takes=1'); if (!r.ok) throw 0; takes = r.takes; picks = r.picks; ready = true; sliders(); draw(); }
+    try { const r = await get('&takes=1'); if (!r.ok) throw 0; takes = nameTakes(r.takes); picks = r.picks; ready = true; sliders(); draw(); }
     catch { note.textContent = 'Could not get the recordings. Press Check for new.'; }
     fresh.disabled = false;
   }

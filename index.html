@@ -42,6 +42,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 .slide span:last-child{text-align:right}
 .slide input{width:100%;height:32px;accent-color:var(--hot)}
 .msg:empty{display:none}
+.link{background:none;min-height:44px;padding:0 4px;color:var(--hot);font-weight:400;font-size:15px;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -49,6 +50,12 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 <h1>Sound board</h1>
 <p id="state" role="status">Opening...</p>
 <div id="inapp" class="box warn" hidden><b>Open this in your normal browser.</b> The microphone often does not work inside Messenger. Tap the three dots, then "Open in browser", Safari or Chrome.</div>
+<form id="ask" class="box" hidden>
+<label for="credit">What name should we put in the credits?</label>
+<input id="credit" type="text" maxlength="20" autocomplete="nickname" autocapitalize="words" enterkeyhint="done">
+<p class="msg" id="askmsg" role="status">A nickname is fine.</p>
+<div class="row"><button class="send">That's me</button></div>
+</form>
 <div id="board" hidden>
 <nav id="cast" class="row" aria-label="Characters" hidden></nav>
 <h2 id="who"></h2>
@@ -60,6 +67,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 <div id="hear" class="box" hidden></div>
 <p>Press Record, act it out, press Stop. Happy with it? Press Send. Skip any you like, and go as big as you want.</p>
 <p class="dim">What you send goes in our game and nowhere else. No AI copies of your voice, promise.</p>
+<p class="dim" id="me" hidden><span id="myname"></span> <button id="rename" class="link">Change</button></p>
 <div id="lines"></div>
 </div>
 </main>
@@ -75,9 +83,12 @@ let active = null, starting = false, takes = null;
 const player = new Audio();
 
 $('inapp').hidden = !/FBAN|FBAV|FB_IAB|Messenger|Instagram/i.test(navigator.userAgent);
-// Nobody types a name. Each phone gets its own number, so two people doing the same character can be told apart.
-let name = 'voice ' + (1000 + Math.floor(Math.random() * 9000));
-try { name = localStorage.getItem('voice') || name; localStorage.setItem('voice', name); } catch {}
+// Each phone keeps a hidden number, so two friends with the same name stay apart. The name for the credits goes in front of it.
+let phone = 'voice ' + (100000 + Math.floor(Math.random() * 900000)), credit = '';
+try { phone = localStorage.getItem('voice') || phone; localStorage.setItem('voice', phone); credit = localStorage.getItem('credit') || ''; } catch {}
+// The script keeps only letters, digits, spaces and dashes, 30 in all. An apostrophe is swapped for the letter that looks like one.
+const tidy = s => { let t = s.normalize('NFC').replace(/['\u2018\u2019`]/g, '\u02bc').replace(/[^\p{L}\p{N} \u02bc-]/gu, ' ').replace(/(^|\s)-+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim(); while (t.length > 20) t = [...t].slice(0, -1).join('').trim(); return t; };
+const sentAs = () => credit ? credit + ' ' + phone.replace(/\D/g, '') : phone;
 addEventListener('hashchange', () => location.reload());
 
 const toBase64 = blob => new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
@@ -137,7 +148,7 @@ function line(part) {
     send.disabled = rec.disabled = true; msg.textContent = 'Sending...';
     try {
       // Sent as plain text on purpose: Google's script cannot answer the browser's check for other kinds.
-      const answer = await fetch(API, { method: 'POST', body: JSON.stringify({ code, line: part.id, name, agreed: true, mime: take.type, audio: await toBase64(take) }) }).then(r => r.json());
+      const answer = await fetch(API, { method: 'POST', body: JSON.stringify({ code, line: part.id, name: sentAs(), agreed: true, mime: take.type, audio: await toBase64(take) }) }).then(r => r.json());
       if (!answer.ok) throw new Error(answer.error);
       box.classList.add('sent'); send.textContent = 'Sent'; msg.textContent = 'Sent. Thank you!';
     } catch { send.disabled = false; msg.textContent = 'It did not go through. Check your internet and press Send again.'; }
@@ -200,6 +211,19 @@ function shareFor(part) {
   };
 }
 
+// One question before the lines, once per phone.
+function askName(then) {
+  active?.stop(); player.pause(); $('board').hidden = true; $('ask').hidden = false; $('credit').value = credit; $('askmsg').textContent = 'A nickname is fine.'; scrollTo(0, 0);
+  $('ask').onsubmit = e => {
+    e.preventDefault(); const t = tidy($('credit').value);
+    if (!/\p{L}|\p{N}/u.test(t)) { $('askmsg').textContent = 'Type a name first. A nickname is fine.'; $('credit').focus(); return; }
+    credit = t; try { localStorage.setItem('credit', t); } catch {}
+    $('ask').hidden = true; $('board').hidden = false; then();
+  };
+}
+const showName = () => { $('me').hidden = false; $('myname').textContent = 'In the credits: ' + credit + '.'; };
+$('rename').addEventListener('click', () => askName(showName));
+
 (async () => {
   if (!code) { $('state').textContent = 'This page needs the full link you were sent.'; return; }
   try {
@@ -209,8 +233,9 @@ function shareFor(part) {
     for (const part of got.parts) { const b = el('button', '', part.title); b.addEventListener('click', () => show(part, b)); $('cast').append(b); }
     $('cast').hidden = got.parts.length < 2;
     show(got.parts[0], $('cast').firstChild);
-    $('state').hidden = true; $('board').hidden = false;
-    if (got.owner) { takes = (await import("./takes.js?v=2")).start({ code, api: API, el, bar: $("hear") }); takes.show(got.parts.find(p => p.title === $("who").textContent)); }
+    $('state').hidden = true;
+    if (got.owner) $('board').hidden = false; else if (credit) { $('board').hidden = false; showName(); } else askName(showName);
+    if (got.owner) { takes = (await import("./takes.js?v=3")).start({ code, api: API, el, bar: $("hear") }); takes.show(got.parts.find(p => p.title === $("who").textContent)); }
   } catch { $('state').textContent = 'Could not open the board. Check your internet and load the page again.'; }
 })();
 </script>

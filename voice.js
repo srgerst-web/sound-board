@@ -1,5 +1,5 @@
 // Small changes to a real voice: pitch, size of the throat, roughness, something dead underneath, distance.
-import { fft, N, HOP, HANN, RATE } from './takes.js?v=2';
+import { fft, N, HOP, HANN, RATE } from './takes.js?v=3';
 
 // Where each character starts. Pitch is on top of the automatic pitch below. First numbers from Tools/voices/README.md.
 export const SLIDERS = [
