@@ -31,6 +31,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 .rec.on{background:#ffe07a;color:#100e0d}
 .send{background:#3f7a2c}
 .msg{margin:8px 0 0;color:var(--dim);font-size:15px}
+#shared{overflow-wrap:anywhere;margin-bottom:12px}
 .msg:empty{display:none}
 </style>
 </head>
@@ -44,6 +45,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 <h2 id="who"></h2>
 <img id="pic" alt="" hidden>
 <p id="where"></p>
+<div class="row" id="sharerow" hidden><button id="share"></button></div>
+<p class="msg" id="shared" role="status"></p>
 <div class="box">
 <label for="name">Your first name</label>
 <input type="text" id="name" maxlength="30" autocomplete="given-name">
@@ -128,10 +131,37 @@ function show(part, tab) {
   $('who').textContent = part.title; $('where').textContent = part.where;
   $('pic').hidden = !PICTURES[part.id];
   if (PICTURES[part.id]) { $('pic').src = part.id + '.jpg'; $('pic').alt = part.where; }
+  shareFor(part);
   // Built once and kept, so a take is still there after looking at another character.
   part.box ??= part.lines.map(line);
   $('lines').replaceChildren(...part.box);
   for (const b of $('cast').children) b.setAttribute('aria-pressed', b === tab);
+}
+
+// The links for single characters, locked with the whole-board link. Only somebody who has that link gets Share buttons.
+const SHARES = { iv: 'fd3f6fb59b6dfd4897d2d2e2427cdc57', data: 'pTFvNW5GPD9KZVweheLcO4MiKAMdIHPD2HeEbLTlCNLMuqyFjfiiVbr/NA3qse+HcVgyMHJc5nGzLbMjOKLeLtN5zKJ1zoRv7DeivTTJKKQsO2esF2VuU3wrYSaZVNgE2VMwCnNz0rWmHc+jnowE1gHsGZt4eMoJ9a0iXR0PRZMR6IjrFZtJBJRFm5DQA6zfIg7rdhMqXlTLQIsztxXU6BNXHeLolHvpvV24LqfWWIjv1ZZLZZCxC2OypLD/leZWgoJQ0f0gHfN92hI4rVWJb9A+U8JPfr4za/JBoVvxTFz6yMt1sNDqvLvrorywrhBA' };
+let shares = {};
+async function openShares() {
+  try {
+    const key = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code)), 'AES-CBC', false, ['decrypt']);
+    const iv = Uint8Array.from(SHARES.iv.match(/../g), h => parseInt(h, 16)), data = Uint8Array.from(atob(SHARES.data), c => c.charCodeAt(0));
+    shares = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-CBC', iv }, key, data)));
+  } catch { shares = {}; }
+}
+const sharedBefore = id => { try { return localStorage.getItem('shared ' + id); } catch { return null; } };
+function shareFor(part) {
+  $('sharerow').hidden = !shares[part.id]; $('share').textContent = 'Share ' + part.title;
+  $('shared').textContent = shares[part.id] && sharedBefore(part.id) ? 'You already shared this one.' : '';
+  $('share').onclick = async () => {
+    const url = location.origin + location.pathname + '#' + shares[part.id];
+    const phone = navigator.share && matchMedia('(pointer: coarse)').matches;
+    try {
+      if (phone) await navigator.share({ title: 'Sound board: ' + part.title, url });
+      else await navigator.clipboard.writeText(url);
+      try { localStorage.setItem('shared ' + part.id, '1'); } catch {}
+      $('shared').textContent = phone ? 'Shared. That link opens only ' + part.title + '.' : 'Link copied. It opens only ' + part.title + '. Paste it to your friend.';
+    } catch (e) { if (e.name !== 'AbortError') $('shared').textContent = 'Copy this link: ' + url; }
+  };
 }
 
 (async () => {
@@ -139,6 +169,7 @@ function show(part, tab) {
   try {
     const got = await fetch(API + '?code=' + encodeURIComponent(code)).then(r => r.json());
     if (!got.ok) { $('state').textContent = 'This link does not work. Ask for a new one.'; return; }
+    await openShares();
     for (const part of got.parts) { const b = el('button', '', part.title); b.addEventListener('click', () => show(part, b)); $('cast').append(b); }
     $('cast').hidden = got.parts.length < 2;
     show(got.parts[0], $('cast').firstChild);
