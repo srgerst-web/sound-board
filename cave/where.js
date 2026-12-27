@@ -1,7 +1,0 @@
-const AREAS = ['blue', 'green', 'amber', 'red', 'grey'];
-export function whereIs(list, [x, y, z]) {
-  const rooms = list.order.filter(o => o[0] === 0).map((o, i) => ({ n: list.ids[i], at: o[1], area: AREAS[o[1][5]] })), away = r => Math.hypot(r.at[0] - x, r.at[2] - z), near = (a, b, c) => rooms.reduce((p, q) => Math.hypot(q.at[0] - a, q.at[1] - b, q.at[2] - c) < Math.hypot(p.at[0] - a, p.at[1] - b, p.at[2] - c) ? q : p);
-  const inside = rooms.filter(r => away(r) < r.at[3] && Math.abs(r.at[1] - y) < 8).sort((a, b) => away(a) / a.at[3] - away(b) / b.at[3])[0]; if (inside) return { room: inside.n, area: inside.area, text: `Room ${inside.n}, ${inside.area} area` };
-  let best = null, n = 1e9; for (const [k, w] of list.order) if (k === 1) for (let i = 3; i < w.p.length; i += 3) { const a = w.p.slice(i - 3, i), b = w.p.slice(i, i + 3), ux = b[0] - a[0], uz = b[2] - a[2], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[2]) * uz) / (ux * ux + uz * uz || 1))), d = Math.hypot(x - a[0] - ux * t, z - a[2] - uz * t, (a[1] + (b[1] - a[1]) * t - y) * 0.5); if (d < n) { n = d; best = [w, i]; } }
-  const [w] = best, p = w.p.slice(0, 3), q = w.p.slice(-3), a = near(...p), b = near(...q), area = AREAS[w.s[best[1] - 1]]; if (p[2] < 3 || q[2] < 3) return { room: null, area, text: `First corridor, before room ${p[2] < 3 ? b.n : a.n}, ${area} area` }; return { room: null, area, text: `Corridor between room ${a.n} and room ${b.n}, ${area} area` };
-}
