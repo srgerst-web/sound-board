@@ -35,6 +35,12 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 .take[aria-pressed=true]{background:var(--hot);color:#100e0d}
 .rack{border-top:1px solid #44362c;margin-top:14px;padding-top:10px}
 #hear{margin-top:12px}
+.trick{color:var(--hot);font-size:15px}
+.voice{border-top:1px solid #44362c;margin-top:14px;padding-top:10px}
+.voice h3{font:600 18px system-ui,sans-serif;margin:0 0 4px}
+.slide{display:grid;grid-template-columns:70px 1fr 70px;gap:10px;align-items:center;font-weight:400;font-size:15px;margin:0;min-height:46px}
+.slide span:last-child{text-align:right}
+.slide input{width:100%;height:32px;accent-color:var(--hot)}
 .msg:empty{display:none}
 </style>
 </head>
@@ -75,14 +81,27 @@ addEventListener('hashchange', () => location.reload());
 
 const toBase64 = blob => new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
 
-function line(part) {
+// One physical trick for each character, to hold through every line.
+const TRICKS = {
+  helias: 'Get close to the phone and use almost no voice, like your mouth is dry.',
+  keeper: 'Chin down, slow, from the chest. You are bored.',
+  guards: 'Do ten jumping jacks first, so you are really out of breath.',
+  far: 'Stand a few steps from the phone and face the wall.',
+  raised: 'Let your jaw hang loose. Breathe all the way out before you speak.',
+  dark: 'Curl up small, chin on your chest.',
+  jailer: 'Smile while you say it.',
+  others: 'Hold your breath for a few seconds first, then speak.'
+};
+function line(part, trick) {
   const box = el('div', 'box'), row = el('div', 'row'), msg = el('p', 'msg');
   const rec = el('button', 'rec', 'Record'), play = el('button', '', 'Listen'), send = el('button', 'send', 'Send');
   msg.setAttribute('role', 'status');
   let take = null, url = null;
   play.hidden = send.hidden = true;
   row.append(rec, play, send);
-  box.append(el('p', 'words', part.words), el('p', 'dim', part.how), row, msg);
+  box.append(el('p', 'words', part.words), el('p', 'dim', part.how));
+  if (trick) box.append(el('p', 'trick', 'Try this: ' + trick));
+  box.append(row, msg);
 
   rec.addEventListener('click', async () => {
     if (active) { if (active.box === box) active.stop(); return; }
@@ -132,7 +151,7 @@ function show(part, tab) {
   if (PICTURES[part.id]) { $('pic').src = part.id + '.jpg'; $('pic').alt = part.where; }
   shareFor(part);
   // Built once and kept, so a take is still there after looking at another character.
-  part.box ??= part.lines.map(line);
+  part.box ??= part.lines.map(l => line(l, TRICKS[part.id]));
   $('lines').replaceChildren(...part.box);
   for (const b of $('cast').children) b.setAttribute('aria-pressed', b === tab);
   takes?.show(part);
