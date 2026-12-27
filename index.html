@@ -19,7 +19,8 @@ img{display:block;width:100%;border-radius:6px;margin:0 0 10px}
 .box{background:var(--rock);border-radius:6px;padding:14px;margin:0 0 12px}
 .warn{background:#5a3a14}
 .dim{color:var(--dim);font-size:15px}
-.words{font-size:21px;margin:0 0 4px}
+.words{font:400 29px/1.25 Georgia,serif;margin:0 0 10px}
+.label{color:var(--hot);font-weight:600;font-size:16px;margin:0 0 4px}
 .sent{outline:2px solid #6fae5a}
 label{display:block;font-weight:600;margin:0 0 6px}
 input[type=text]{width:100%;font:18px system-ui,sans-serif;padding:11px;color:var(--ink);background:#171311;border:1px solid #6f5a4a;border-radius:5px}
@@ -35,7 +36,6 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 .take[aria-pressed=true]{background:var(--hot);color:#100e0d}
 .rack{border-top:1px solid #44362c;margin-top:14px;padding-top:10px}
 #hear{margin-top:12px}
-.trick{color:var(--hot);font-size:15px}
 .voice{border-top:1px solid #44362c;margin-top:14px;padding-top:10px}
 .voice h3{font:600 18px system-ui,sans-serif;margin:0 0 4px}
 .slide{display:grid;grid-template-columns:70px 1fr 70px;gap:10px;align-items:center;font-weight:400;font-size:15px;margin:0;min-height:46px}
@@ -54,6 +54,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 <h2 id="who"></h2>
 <img id="pic" alt="" hidden>
 <p id="where"></p>
+<p id="trick" class="dim"></p>
 <div class="row" id="sharerow" hidden><button id="share"></button></div>
 <p class="msg" id="shared" role="status"></p>
 <div id="hear" class="box" hidden></div>
@@ -89,18 +90,20 @@ const TRICKS = {
   far: 'Stand a few steps from the phone and face the wall.',
   raised: 'Let your jaw hang loose. Breathe all the way out before you speak.',
   dark: 'Curl up small, chin on your chest.',
-  jailer: 'Smile while you say it.',
+  jailer: 'Smile, and keep smiling while you talk.',
   others: 'Hold your breath for a few seconds first, then speak.'
 };
-function line(part, trick) {
+function line(part) {
   const box = el('div', 'box'), row = el('div', 'row'), msg = el('p', 'msg');
   const rec = el('button', 'rec', 'Record'), play = el('button', '', 'Listen'), send = el('button', 'send', 'Send');
   msg.setAttribute('role', 'status');
   let take = null, url = null;
   play.hidden = send.hidden = true;
   row.append(rec, play, send);
-  box.append(el('p', 'words', part.words), el('p', 'dim', part.how));
-  if (trick) box.append(el('p', 'trick', 'Try this: ' + trick));
+  // Words wholly in brackets are something to do, not something to say.
+  const words = part.words.trim(), act = /^\([^()]+\)[.!]?$/.test(words), doing = words.replace(/^\(|\)[.!]?$/g, '');
+  box.append(el('p', 'label', act ? 'No words, just do this:' : 'Say this:'), el('p', 'words', act ? doing[0].toUpperCase() + doing.slice(1) : '\u201c' + words.replace(/^["\u201c]|["\u201d]$/g, '') + '\u201d'));
+  if (part.how) box.append(el('p', 'dim', 'How: ' + part.how));
   box.append(row, msg);
 
   rec.addEventListener('click', async () => {
@@ -160,11 +163,12 @@ function show(part, tab) {
   active?.stop(); player.pause();
   const [pic, where] = SETTINGS[part.id] || ['', part.where];
   $('who').textContent = part.title; $('where').textContent = where;
+  $('trick').textContent = TRICKS[part.id] ? 'Before you start: ' + TRICKS[part.id][0].toLowerCase() + TRICKS[part.id].slice(1) : '';
   $('pic').hidden = !pic;
   if (pic) { $('pic').src = pic + '.jpg'; $('pic').alt = ''; }
   shareFor(part);
   // Built once and kept, so a take is still there after looking at another character.
-  part.box ??= part.lines.map(l => line(l, TRICKS[part.id]));
+  part.box ??= part.lines.map(l => line(l));
   $('lines').replaceChildren(...part.box);
   for (const b of $('cast').children) b.setAttribute('aria-pressed', b === tab);
   takes?.show(part);
