@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Sound board</title>
+<style>
+:root{color-scheme:dark;--bg:#100e0d;--ink:#f2e9dc;--hot:#f0a040;--rock:#221d1a;--dim:#c4b4a2}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif;overflow-x:clip}
+main{max-width:640px;margin:auto;padding:18px 16px 60px}
+h1{font:400 32px/1.1 Georgia,serif;margin:0 0 10px}
+p{margin:0 0 10px}
+h2{font:400 25px/1.2 Georgia,serif;margin:16px 0 10px;color:var(--hot)}
+#cast button[aria-pressed=true]{background:var(--hot);color:#100e0d}
+img{display:block;width:100%;border-radius:6px;margin:0 0 10px}
+.box{background:var(--rock);border-radius:6px;padding:14px;margin:0 0 12px}
+.warn{background:#5a3a14}
+.dim{color:var(--dim);font-size:15px}
+.words{font-size:21px;margin:0 0 4px}
+.sent{outline:2px solid #6fae5a}
+label{display:block;font-weight:600;margin:0 0 6px}
+input[type=text]{width:100%;font:18px system-ui,sans-serif;padding:11px;color:var(--ink);background:#171311;border:1px solid #6f5a4a;border-radius:5px}
+.ok{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:12px 0 0}
+.ok input{width:24px;height:24px;flex:none;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{font:600 17px system-ui,sans-serif;color:var(--ink);background:#44362c;border:0;border-radius:5px;min-height:50px;padding:8px 18px}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offset:2px}
+.rec{background:#c3230d}
+.rec.on{background:#ffe07a;color:#100e0d}
+.send{background:#3f7a2c}
+.msg{margin:8px 0 0;color:var(--dim);font-size:15px}
+.msg:empty{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Sound board</h1>
+<p id="state" role="status">Opening...</p>
+<div id="inapp" class="box warn" hidden><b>Open this in your normal browser.</b> The microphone often does not work inside Messenger. Tap the three dots, then "Open in browser", Safari or Chrome.</div>
+<div id="board" hidden>
+<nav id="cast" class="row" aria-label="Characters" hidden></nav>
+<h2 id="who"></h2>
+<img id="pic" alt="" hidden>
+<p id="where"></p>
+<div class="box">
+<label for="name">Your first name</label>
+<input type="text" id="name" maxlength="30" autocomplete="given-name">
+<label class="ok"><input type="checkbox" id="agree"><span>My voice may be used in this private game. It is saved in the game maker's own Google Drive. It is used only in this game, and never to make a computer voice.</span></label>
+</div>
+<p class="dim">Press Record, act the line, press Stop. Listen to it, and press Send if you like it. Skip any you want. You can do a line more than once.</p>
+<div id="lines"></div>
+</div>
+</main>
+<script>
+// The lines are not in this file. They come from the script in the owner's Google account, and only with the right link.
+const LIVE = 'https://script.google.com/macros/s/AKfycby1u698dh-cG5PyAjBWA3xMGB7CBfX9Zaz7BDPv3lhIeYX8ezSZ3Vyehlyv0GyH0rfF/exec';
+const API = location.hostname === 'localhost' ? '/api' : LIVE;
+const code = location.hash.slice(1);
+const $ = id => document.getElementById(id);
+const el = (tag, cls, words) => { const e = document.createElement(tag); if (cls) e.className = cls; if (words) e.textContent = words; return e; };
+const LIMIT = 20;
+let active = null, starting = false;
+const player = new Audio();
+
+$('inapp').hidden = !/FBAN|FBAV|FB_IAB|Messenger|Instagram/i.test(navigator.userAgent);
+try { $('name').value = localStorage.getItem('name') || ''; } catch {}
+$('name').addEventListener('change', () => { try { localStorage.setItem('name', $('name').value.trim()); } catch {} });
+addEventListener('hashchange', () => location.reload());
+
+const toBase64 = blob => new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+
+function line(part) {
+  const box = el('div', 'box'), row = el('div', 'row'), msg = el('p', 'msg');
+  const rec = el('button', 'rec', 'Record'), play = el('button', '', 'Listen'), send = el('button', 'send', 'Send');
+  msg.setAttribute('role', 'status');
+  let take = null, url = null;
+  play.hidden = send.hidden = true;
+  row.append(rec, play, send);
+  box.append(el('p', 'words', part.words), el('p', 'dim', part.how), row, msg);
+
+  rec.addEventListener('click', async () => {
+    if (active) { if (active.box === box) active.stop(); return; }
+    if (starting) return;
+    starting = true; player.pause(); msg.textContent = '';
+    let mic;
+    try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+    catch (e) {
+      starting = false;
+      msg.textContent = e.name === 'NotFoundError' ? 'No microphone found.' : 'The microphone is blocked. Allow it for this page, or open the link in Safari or Chrome.';
+      return;
+    }
+    const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
+    const r = new MediaRecorder(mic, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 128000 }), parts = [], began = Date.now();
+    r.ondataavailable = e => e.data.size && parts.push(e.data);
+    const clock = setInterval(() => { const s = (Date.now() - began) / 1000; msg.textContent = 'Recording ' + s.toFixed(0) + ' seconds'; if (s > LIMIT) active?.stop(); }, 250);
+    r.onstop = () => {
+      clearInterval(clock); mic.getTracks().forEach(t => t.stop()); active = null;
+      take = new Blob(parts, { type: r.mimeType }); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(take);
+      rec.classList.remove('on'); rec.textContent = 'Record again'; play.hidden = send.hidden = false; send.disabled = false; send.textContent = 'Send';
+      msg.textContent = 'Listen to it, then send it.';
+    };
+    active = { box, stop() { if (r.state !== 'inactive') r.stop(); } };
+    r.start(); starting = false; rec.classList.add('on'); rec.textContent = 'Stop'; play.hidden = send.hidden = true;
+  });
+  play.addEventListener('click', () => { player.src = url; player.play().catch(() => { msg.textContent = 'Could not play it. You can still send it.'; }); });
+  send.addEventListener('click', async () => {
+    const name = $('name').value.trim();
+    if (!name) { msg.textContent = 'Type your first name at the top first.'; $('name').focus(); return; }
+    if (!$('agree').checked) { msg.textContent = 'Tick the box at the top first, so I know it is okay to use your voice.'; $('agree').focus(); return; }
+    send.disabled = rec.disabled = true; msg.textContent = 'Sending...';
+    try {
+      // Sent as plain text on purpose: Google's script cannot answer the browser's check for other kinds.
+      const answer = await fetch(API, { method: 'POST', body: JSON.stringify({ code, line: part.id, name, agreed: true, mime: take.type, audio: await toBase64(take) }) }).then(r => r.json());
+      if (!answer.ok) throw new Error(answer.error);
+      box.classList.add('sent'); send.textContent = 'Sent'; msg.textContent = 'Sent. Thank you!';
+    } catch { send.disabled = false; msg.textContent = 'It did not go through. Check your internet and press Send again.'; }
+    rec.disabled = false;
+  });
+  return box;
+}
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) active?.stop(); });
+
+const PICTURES = { helias: 1, keeper: 1, guards: 1, far: 1, raised: 1, dark: 1, jailer: 1 };
+function show(part, tab) {
+  active?.stop(); player.pause();
+  $('who').textContent = part.title; $('where').textContent = part.where;
+  $('pic').hidden = !PICTURES[part.id];
+  if (PICTURES[part.id]) { $('pic').src = part.id + '.jpg'; $('pic').alt = part.where; }
+  // Built once and kept, so a take is still there after looking at another character.
+  part.box ??= part.lines.map(line);
+  $('lines').replaceChildren(...part.box);
+  for (const b of $('cast').children) b.setAttribute('aria-pressed', b === tab);
+}
+
+(async () => {
+  if (!code) { $('state').textContent = 'This page needs the full link you were sent.'; return; }
+  try {
+    const got = await fetch(API + '?code=' + encodeURIComponent(code)).then(r => r.json());
+    if (!got.ok) { $('state').textContent = 'This link does not work. Ask for a new one.'; return; }
+    for (const part of got.parts) { const b = el('button', '', part.title); b.addEventListener('click', () => show(part, b)); $('cast').append(b); }
+    $('cast').hidden = got.parts.length < 2;
+    show(got.parts[0], $('cast').firstChild);
+    $('state').hidden = true; $('board').hidden = false;
+  } catch { $('state').textContent = 'Could not open the board. Check your internet and load the page again.'; }
+})();
+</script>
+</body>
+</html>
