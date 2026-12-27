@@ -23,8 +23,6 @@ img{display:block;width:100%;border-radius:6px;margin:0 0 10px}
 .sent{outline:2px solid #6fae5a}
 label{display:block;font-weight:600;margin:0 0 6px}
 input[type=text]{width:100%;font:18px system-ui,sans-serif;padding:11px;color:var(--ink);background:#171311;border:1px solid #6f5a4a;border-radius:5px}
-.ok{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:12px 0 0}
-.ok input{width:24px;height:24px;flex:none;margin:0}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 button{font:600 17px system-ui,sans-serif;color:var(--ink);background:#44362c;border:0;border-radius:5px;min-height:50px;padding:8px 18px}
 button:disabled{opacity:.45}
@@ -49,9 +47,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 <div class="box">
 <label for="name">Your first name</label>
 <input type="text" id="name" maxlength="30" autocomplete="given-name">
-<label class="ok"><input type="checkbox" id="agree"><span>My voice may be used in this private game. It is saved in the game maker's own Google Drive. It is used only in this game, and never to make a computer voice.</span></label>
 </div>
-<p class="dim">Press Record, act the line, press Stop. Listen to it, and press Send if you like it. Skip any you want. You can do a line more than once.</p>
+<p>Press Record, act it out, press Stop. Happy with it? Press Send. Skip any you like, and go as big as you want.</p>
+<p class="dim">What you send goes in our game and nowhere else. No AI copies of your voice, promise.</p>
 <div id="lines"></div>
 </div>
 </main>
@@ -110,7 +108,6 @@ function line(part) {
   send.addEventListener('click', async () => {
     const name = $('name').value.trim();
     if (!name) { msg.textContent = 'Type your first name at the top first.'; $('name').focus(); return; }
-    if (!$('agree').checked) { msg.textContent = 'Tick the box at the top first, so I know it is okay to use your voice.'; $('agree').focus(); return; }
     send.disabled = rec.disabled = true; msg.textContent = 'Sending...';
     try {
       // Sent as plain text on purpose: Google's script cannot answer the browser's check for other kinds.
