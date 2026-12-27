@@ -104,9 +104,9 @@ function line(part, trick) {
   box.append(row, msg);
 
   rec.addEventListener('click', async () => {
-    if (active) { if (active.box === box) active.stop(); return; }
+    if (active) { if (active.box === box && active.ready) active.stop(); return; }
     if (starting) return;
-    starting = true; player.pause(); takes?.stop(); msg.textContent = '';
+    starting = true; player.pause(); takes?.stop(); msg.textContent = 'Wait...';
     let mic;
     try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
     catch (e) {
@@ -117,15 +117,17 @@ function line(part, trick) {
     const type = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t));
     const r = new MediaRecorder(mic, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 128000 }), parts = [], began = Date.now();
     r.ondataavailable = e => e.data.size && parts.push(e.data);
-    const clock = setInterval(() => { const s = (Date.now() - began) / 1000; msg.textContent = 'Recording ' + s.toFixed(0) + ' seconds'; if (s > LIMIT) active?.stop(); }, 250);
+    const clock = setInterval(() => { const s = (Date.now() - began) / 1000; if (active?.ready) msg.textContent = 'Speak now. ' + s.toFixed(0) + ' seconds'; if (s > LIMIT) active?.stop(); }, 250);
     r.onstop = () => {
       clearInterval(clock); mic.getTracks().forEach(t => t.stop()); active = null;
       take = new Blob(parts, { type: r.mimeType }); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(take);
       rec.classList.remove('on'); rec.textContent = 'Record again'; play.hidden = send.hidden = false; send.disabled = false; send.textContent = 'Send';
       msg.textContent = 'Listen to it, then send it.';
     };
-    active = { box, stop() { if (r.state !== 'inactive') r.stop(); } };
-    r.start(); starting = false; rec.classList.add('on'); rec.textContent = 'Stop'; play.hidden = send.hidden = true;
+    // The first moment after a microphone opens is often lost, and people start and stop right on their words. So keep a little on both sides.
+    const mine = active = { box, ready: false, stop() { if (mine.ending) return; mine.ending = true; setTimeout(() => { if (r.state !== 'inactive') r.stop(); }, document.hidden ? 0 : 250); } };
+    r.start(); starting = false; rec.textContent = 'Wait...'; play.hidden = send.hidden = true;
+    setTimeout(() => { if (active !== mine || mine.ending) return; mine.ready = true; rec.classList.add('on'); rec.textContent = 'Stop'; msg.textContent = 'Speak now.'; }, 500);
   });
   play.addEventListener("click", () => { takes?.stop(); player.src = url; player.play().catch(() => { msg.textContent = 'Could not play it. You can still send it.'; }); });
   send.addEventListener('click', async () => {
@@ -204,7 +206,7 @@ function shareFor(part) {
     $('cast').hidden = got.parts.length < 2;
     show(got.parts[0], $('cast').firstChild);
     $('state').hidden = true; $('board').hidden = false;
-    if (got.owner) { takes = (await import("./takes.js")).start({ code, api: API, el, bar: $("hear") }); takes.show(got.parts.find(p => p.title === $("who").textContent)); }
+    if (got.owner) { takes = (await import("./takes.js?v=2")).start({ code, api: API, el, bar: $("hear") }); takes.show(got.parts.find(p => p.title === $("who").textContent)); }
   } catch { $('state').textContent = 'Could not open the board. Check your internet and load the page again.'; }
 })();
 </script>
