@@ -32,6 +32,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 .send{background:#3f7a2c}
 .msg{margin:8px 0 0;color:var(--dim);font-size:15px}
 #shared{overflow-wrap:anywhere;margin-bottom:12px}
+.take[aria-pressed=true]{background:var(--hot);color:#100e0d}
+.rack{border-top:1px solid #44362c;margin-top:14px;padding-top:10px}
+#hear{margin-top:12px}
 .msg:empty{display:none}
 </style>
 </head>
@@ -47,6 +50,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 <p id="where"></p>
 <div class="row" id="sharerow" hidden><button id="share"></button></div>
 <p class="msg" id="shared" role="status"></p>
+<div id="hear" class="box" hidden></div>
 <p>Press Record, act it out, press Stop. Happy with it? Press Send. Skip any you like, and go as big as you want.</p>
 <p class="dim">What you send goes in our game and nowhere else. No AI copies of your voice, promise.</p>
 <div id="lines"></div>
@@ -60,7 +64,7 @@ const code = location.hash.slice(1);
 const $ = id => document.getElementById(id);
 const el = (tag, cls, words) => { const e = document.createElement(tag); if (cls) e.className = cls; if (words) e.textContent = words; return e; };
 const LIMIT = 20;
-let active = null, starting = false;
+let active = null, starting = false, takes = null;
 const player = new Audio();
 
 $('inapp').hidden = !/FBAN|FBAV|FB_IAB|Messenger|Instagram/i.test(navigator.userAgent);
@@ -83,7 +87,7 @@ function line(part) {
   rec.addEventListener('click', async () => {
     if (active) { if (active.box === box) active.stop(); return; }
     if (starting) return;
-    starting = true; player.pause(); msg.textContent = '';
+    starting = true; player.pause(); takes?.stop(); msg.textContent = '';
     let mic;
     try { mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
     catch (e) {
@@ -104,7 +108,7 @@ function line(part) {
     active = { box, stop() { if (r.state !== 'inactive') r.stop(); } };
     r.start(); starting = false; rec.classList.add('on'); rec.textContent = 'Stop'; play.hidden = send.hidden = true;
   });
-  play.addEventListener('click', () => { player.src = url; player.play().catch(() => { msg.textContent = 'Could not play it. You can still send it.'; }); });
+  play.addEventListener("click", () => { takes?.stop(); player.src = url; player.play().catch(() => { msg.textContent = 'Could not play it. You can still send it.'; }); });
   send.addEventListener('click', async () => {
     send.disabled = rec.disabled = true; msg.textContent = 'Sending...';
     try {
@@ -131,6 +135,7 @@ function show(part, tab) {
   part.box ??= part.lines.map(line);
   $('lines').replaceChildren(...part.box);
   for (const b of $('cast').children) b.setAttribute('aria-pressed', b === tab);
+  takes?.show(part);
 }
 
 // The links for single characters, locked with the whole-board link. Only somebody who has that link gets Share buttons.
@@ -169,6 +174,7 @@ function shareFor(part) {
     $('cast').hidden = got.parts.length < 2;
     show(got.parts[0], $('cast').firstChild);
     $('state').hidden = true; $('board').hidden = false;
+    if (got.owner) { takes = (await import("./takes.js")).start({ code, api: API, el, bar: $("hear") }); takes.show(got.parts.find(p => p.title === $("who").textContent)); }
   } catch { $('state').textContent = 'Could not open the board. Check your internet and load the page again.'; }
 })();
 </script>
