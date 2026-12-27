@@ -47,10 +47,6 @@ button:focus-visible,input:focus-visible{outline:3px solid #ffe07a;outline-offse
 <p id="where"></p>
 <div class="row" id="sharerow" hidden><button id="share"></button></div>
 <p class="msg" id="shared" role="status"></p>
-<div class="box">
-<label for="name">Your first name</label>
-<input type="text" id="name" maxlength="30" autocomplete="given-name">
-</div>
 <p>Press Record, act it out, press Stop. Happy with it? Press Send. Skip any you like, and go as big as you want.</p>
 <p class="dim">What you send goes in our game and nowhere else. No AI copies of your voice, promise.</p>
 <div id="lines"></div>
@@ -68,8 +64,9 @@ let active = null, starting = false;
 const player = new Audio();
 
 $('inapp').hidden = !/FBAN|FBAV|FB_IAB|Messenger|Instagram/i.test(navigator.userAgent);
-try { $('name').value = localStorage.getItem('name') || ''; } catch {}
-$('name').addEventListener('change', () => { try { localStorage.setItem('name', $('name').value.trim()); } catch {} });
+// Nobody types a name. Each phone gets its own number, so two people doing the same character can be told apart.
+let name = 'voice ' + (1000 + Math.floor(Math.random() * 9000));
+try { name = localStorage.getItem('voice') || name; localStorage.setItem('voice', name); } catch {}
 addEventListener('hashchange', () => location.reload());
 
 const toBase64 = blob => new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
@@ -109,8 +106,6 @@ function line(part) {
   });
   play.addEventListener('click', () => { player.src = url; player.play().catch(() => { msg.textContent = 'Could not play it. You can still send it.'; }); });
   send.addEventListener('click', async () => {
-    const name = $('name').value.trim();
-    if (!name) { msg.textContent = 'Type your first name at the top first.'; $('name').focus(); return; }
     send.disabled = rec.disabled = true; msg.textContent = 'Sending...';
     try {
       // Sent as plain text on purpose: Google's script cannot answer the browser's check for other kinds.
